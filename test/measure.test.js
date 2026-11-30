@@ -66,6 +66,33 @@ for (const args of [[], ['--json']]) {
   });
 }
 
+test('CLI includes tool-only turns in the turn count and median prose', t => {
+  const file = tmpTranscript([
+    { type: 'user', message: { content: 'first task' } },
+    assistantMsg({ output_tokens: 100 }, [{ type: 'tool_use', name: 'Read', input: {} }]),
+    { type: 'user', message: { content: 'second task' } },
+    assistantMsg({ output_tokens: 100 }, [{ type: 'tool_use', name: 'Read', input: {} }]),
+    { type: 'user', message: { content: 'third task' } },
+    assistantMsg({ output_tokens: 300 }, [{ type: 'text', text: 'done' }])
+  ]);
+  const dir = path.dirname(file);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const result = spawnSync(process.execPath, [path.join(__dirname, '../tools/measure.js'), '--dir', dir, '--json'], {
+    encoding: 'utf8'
+  });
+
+  assert.ifError(result.error);
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, '');
+  const measured = JSON.parse(result.stdout);
+  assert.equal(measured.turns, 3);
+  assert.equal(measured.medianProsePerTurn, 0);
+  assert.equal(measured.prose, 300);
+  assert.equal(measured.work, 200);
+  assert.equal(measured.saved, 300 - RECEIPT_TOKENS);
+});
+
 test('isUserTurn identifies a real user turn', () => {
   assert.equal(isUserTurn({ type: 'user', message: { content: 'fix the bug' } }), true);
   assert.equal(isUserTurn({ type: 'user', message: { content: [{ type: 'text', text: 'hi' }] } }), true);
@@ -189,6 +216,20 @@ test('measureFile saved estimate is narration plus the last block above the rece
   const m = measureFile(file);
   // narration = first block (30) fully saved; last block only saves what exceeds a receipt.
   assert.equal(m.saved, 30 + 15);
+});
+
+test('measureFile preserves savings from the last prose message when tools follow it', t => {
+  const file = tmpTranscript([
+    { type: 'user', message: { content: 'do the thing' } },
+    assistantMsg({ output_tokens: RECEIPT_TOKENS + 15 }, [{ type: 'text', text: 'working' }]),
+    assistantMsg({ output_tokens: 100 }, [{ type: 'tool_use', name: 'Read', input: {} }])
+  ]);
+  t.after(() => fs.rmSync(path.dirname(file), { recursive: true, force: true }));
+
+  const m = measureFile(file);
+  assert.equal(m.turns, 1);
+  assert.deepEqual(m.perTurn, [RECEIPT_TOKENS + 15]);
+  assert.equal(m.saved, 15);
 });
 
 test('measureFile does not save anything when the final block is at or under receipt cost', () => {

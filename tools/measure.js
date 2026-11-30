@@ -85,7 +85,8 @@ function measureFile(file) {
     const prose = Math.round(visible * (chars(text) / denom));
     acc.prose += prose;
     acc.work += visible - prose;
-    if (prose > 0) turn.push(prose);
+    // Keep tool-only turns without replacing the final prose used for savings.
+    if (prose > 0 || !turn.length) turn.push(prose);
   }
   closeTurn();
 
