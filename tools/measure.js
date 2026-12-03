@@ -121,7 +121,10 @@ if (require.main === module) {
   const pct = (n, d) => (d ? (100 * n / d) : 0);
   const proseShare = pct(total.prose, visible);
   perTurn.sort((a, b) => a - b);
-  const median = perTurn.length ? perTurn[Math.floor(perTurn.length / 2)] : 0;
+  const middle = Math.floor(perTurn.length / 2);
+  const median = !perTurn.length ? 0
+    : perTurn.length % 2 ? perTurn[middle]
+    : (perTurn[middle - 1] + perTurn[middle]) / 2;
   const cut = pct(total.saved, visible);
 
   if (asJson) {

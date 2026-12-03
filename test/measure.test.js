@@ -66,6 +66,34 @@ for (const args of [[], ['--json']]) {
   });
 }
 
+for (const [tokens, median] of [
+  [[], 0],
+  [[100], 100],
+  [[100, 300], 200],
+  [[300, 100, 200], 200],
+  [[101, 100], 100.5]
+]) {
+  test('CLI reports median prose ' + median + ' for turn tokens ' + JSON.stringify(tokens), t => {
+    const file = tmpTranscript(tokens.flatMap(output_tokens => [
+      { type: 'user', message: { content: 'task' } },
+      assistantMsg({ output_tokens }, [{ type: 'text', text: 'done' }])
+    ]));
+    const dir = path.dirname(file);
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    const result = spawnSync(process.execPath, [path.join(__dirname, '../tools/measure.js'), '--dir', dir, '--json'], {
+      encoding: 'utf8'
+    });
+
+    assert.ifError(result.error);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, '');
+    const measured = JSON.parse(result.stdout);
+    assert.equal(measured.turns, tokens.length);
+    assert.equal(measured.medianProsePerTurn, median);
+  });
+}
+
 test('CLI includes tool-only turns in the turn count and median prose', t => {
   const file = tmpTranscript([
     { type: 'user', message: { content: 'first task' } },
