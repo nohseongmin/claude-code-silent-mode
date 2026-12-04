@@ -94,6 +94,24 @@ test('mode switch persists and off silences the hook entirely', () => {
   }), '');
 });
 
+test('negated activation requests keep trappist off while positive requests enable it', t => {
+  const dir = tmpConfig();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const flag = path.join(dir, '.trappist-mode');
+  const env = { TRAPPIST_MODE: undefined };
+  fs.writeFileSync(flag, 'off');
+
+  for (const prompt of ["Please don't enable trappist.",
+                        'Please do not enable trappist.',
+                        'Please don’t enable trappist.']) {
+    assert.equal(runPrompt(prompt, dir, env), '', prompt);
+    assert.equal(fs.readFileSync(flag, 'utf8'), 'off', prompt);
+  }
+
+  assert.match(runPrompt('Please enable trappist.', dir, env), /TRAPPIST ACTIVE \(full\)/);
+  assert.equal(fs.readFileSync(flag, 'utf8'), 'full');
+});
+
 test('prompt hook decodes Korean intent split across UTF-8 chunks', () => {
   const dir = tmpConfig();
   fs.writeFileSync(path.join(dir, '.trappist-mode'), 'off');
