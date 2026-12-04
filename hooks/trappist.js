@@ -106,6 +106,8 @@ function parse(prompt) {
 
   // Intent triggers. The hook catches the explicit phrasings deterministically;
   // everything else is left to ordinary skill matching on the description.
+  if (/\b(do not|don['’]t) (activate|enable|start|turn on|use|switch to) trappist\b/.test(p)) return null;
+
   if (/\b(activate|enable|start|turn on|use|switch to) trappist\b/.test(p) ||
       /^trappist( mode)?[.!]*$/.test(p) ||
       /\b(silent mode|quiet mode|work silently|work quietly|stop narrating|stop explaining|no narration|no commentary|results? only|just the results?|skip the explanation|less talk)\b/.test(p) ||
