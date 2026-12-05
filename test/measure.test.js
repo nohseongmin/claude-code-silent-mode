@@ -41,6 +41,42 @@ for (const args of [['--dir'], ['--dir', '--json']]) {
 }
 
 for (const args of [[], ['--json']]) {
+  test('CLI rejects a nonexistent directory ' + args.join(' '), t => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'measure-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const missing = path.join(dir, 'missing');
+
+    const result = spawnSync(process.execPath, [path.join(__dirname, '../tools/measure.js'), '--dir', missing, ...args], {
+      encoding: 'utf8'
+    });
+
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /Error: ENOENT:/);
+    assert.ok(result.stderr.includes(missing));
+  });
+
+  test('CLI accepts an existing empty directory ' + args.join(' '), t => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'measure-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    const result = spawnSync(process.execPath, [path.join(__dirname, '../tools/measure.js'), '--dir', dir, ...args], {
+      encoding: 'utf8'
+    });
+
+    assert.ifError(result.error);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, '');
+    if (args.includes('--json')) {
+      const measured = JSON.parse(result.stdout);
+      assert.equal(measured.sessions, 0);
+      assert.equal(measured.visible, 0);
+    } else {
+      assert.equal(result.stdout.trim(), 'No transcripts with usage data found under ' + dir);
+    }
+  });
+
   test('CLI measures an explicit directory ' + args.join(' '), t => {
     const file = tmpTranscript([
       assistantMsg({ output_tokens: 50 }, [{ type: 'text', text: 'hello' }])
