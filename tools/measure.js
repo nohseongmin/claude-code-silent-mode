@@ -24,8 +24,7 @@ const RECEIPT_TOKENS = 25;          // "✓ <what> · <files> · <check>" + "nex
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 
 function walk(dir, out = []) {
-  let entries = [];
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const e of entries) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p, out);
@@ -106,7 +105,11 @@ if (require.main === module) {
     ? dirArg
     : path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
 
-  const files = walk(root);
+  let files;
+  try { files = walk(root); } catch (err) {
+    console.error('Error: ' + err.message);
+    process.exit(1);
+  }
   const total = { prose: 0, work: 0, thinking: 0, turns: 0, messages: 0, saved: 0, sessions: 0 };
   const perTurn = [];
   for (const f of files) {
