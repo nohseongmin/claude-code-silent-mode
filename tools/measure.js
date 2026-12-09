@@ -45,7 +45,10 @@ function isUserTurn(rec) {
 }
 
 function measureFile(file) {
-  if (fs.statSync(file).size > MAX_FILE_BYTES) return null;
+  if (fs.statSync(file).size > MAX_FILE_BYTES) {
+    console.error('Warning: skipping ' + file + ': exceeds size limit of ' + MAX_FILE_BYTES + ' bytes.');
+    return null;
+  }
 
   const acc = { prose: 0, work: 0, thinking: 0, turns: 0, messages: 0, saved: 0, perTurn: [] };
   let turn = [];   // prose token counts of the assistant messages in the open turn

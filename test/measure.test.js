@@ -102,6 +102,38 @@ for (const args of [[], ['--json']]) {
   });
 }
 
+test('CLI warns about transcripts over 200 MiB while measuring smaller files as JSON', t => {
+  const file = tmpTranscript([
+    assistantMsg({ output_tokens: 50 }, [{ type: 'text', text: 'hello' }])
+  ]);
+  const dir = path.dirname(file);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const oversized = path.join(dir, 'oversized.jsonl');
+  fs.writeFileSync(oversized, JSON.stringify(
+    assistantMsg({ output_tokens: 1000 }, [{ type: 'text', text: 'large session' }])
+  ));
+  // Trailing whitespace keeps the oversized record valid without a huge allocation.
+  const padding = Buffer.alloc(1024 * 1024, ' ');
+  const maxFileBytes = 200 * 1024 * 1024;
+  for (let bytes = 0; bytes < maxFileBytes; bytes += padding.length) fs.appendFileSync(oversized, padding);
+  fs.appendFileSync(oversized, '\n');
+  assert.ok(fs.statSync(oversized).size > maxFileBytes);
+
+  const result = spawnSync(process.execPath, [path.join(__dirname, '../tools/measure.js'), '--dir', dir, '--json'], {
+    encoding: 'utf8'
+  });
+
+  assert.ifError(result.error);
+  assert.equal(result.status, 0);
+  assert.ok(result.stderr.includes(oversized));
+  assert.match(result.stderr, /exceeds size limit of 209715200 bytes/);
+  const measured = JSON.parse(result.stdout);
+  assert.equal(measured.sessions, 1);
+  assert.equal(measured.messages, 1);
+  assert.equal(measured.prose, 50);
+  assert.equal(measured.visible, 50);
+});
+
 for (const [tokens, median] of [
   [[], 0],
   [[100], 100],
