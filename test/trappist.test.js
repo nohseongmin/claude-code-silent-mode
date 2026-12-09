@@ -94,6 +94,20 @@ test('mode switch persists and off silences the hook entirely', () => {
   }), '');
 });
 
+test('Do-prefixed results-only tasks enable trappist while questions keep it off', t => {
+  const dir = tmpConfig();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const flag = path.join(dir, '.trappist-mode');
+  const env = { TRAPPIST_MODE: undefined };
+  fs.writeFileSync(flag, 'off');
+
+  assert.equal(runPrompt('Do you support results only?', dir, env), '');
+  assert.equal(fs.readFileSync(flag, 'utf8'), 'off');
+
+  assert.match(runPrompt('Do the task with results only.', dir, env), /TRAPPIST ACTIVE \(full\)/);
+  assert.equal(fs.readFileSync(flag, 'utf8'), 'full');
+});
+
 test('negated activation requests keep trappist off while positive requests enable it', t => {
   const dir = tmpConfig();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
