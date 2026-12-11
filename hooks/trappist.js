@@ -97,7 +97,7 @@ function parse(prompt) {
   // Questions are never commands. The trailing '?' catches languages whose
   // interrogatives do not sit at the front of the sentence.
   if (/\?\s*$/.test(p) ||
-      /^(what|whats|what's|how|why|when|does|do|is|are|can|should|explain|tell me)\b/.test(p)) return null;
+      /^(what|whats|what's|how|why|when|does|is|are|can|should|explain|tell me)\b/.test(p)) return null;
 
   if (/\b(stop|disable|deactivate|quit|exit) (the )?trappist\b/.test(p) ||
       /\btrappist( mode)? off\b/.test(p) ||
