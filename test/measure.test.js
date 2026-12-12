@@ -102,6 +102,44 @@ for (const args of [[], ['--json']]) {
   });
 }
 
+for (const operation of ['statSync', 'readFileSync']) {
+  test('CLI skips EACCES from ' + operation + ' and measures readable transcripts as JSON', t => {
+    const file = tmpTranscript([
+      assistantMsg({ output_tokens: 50 }, [{ type: 'text', text: 'hello' }])
+    ]);
+    const dir = path.dirname(file);
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const unreadable = path.join(dir, '000-unreadable.jsonl');
+    fs.writeFileSync(unreadable, JSON.stringify(
+      assistantMsg({ output_tokens: 1000 }, [{ type: 'text', text: 'unreadable session' }])
+    ) + '\n');
+    const preload = path.join(dir, 'deny-access.cjs');
+    // Inject EACCES so the regression is deterministic on Windows and as root.
+    fs.writeFileSync(preload, `
+      const fs = require('node:fs');
+      const original = fs.${operation};
+      fs.${operation} = function(file, ...args) {
+        if (file === ${JSON.stringify(unreadable)}) {
+          throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+        }
+        return original.call(this, file, ...args);
+      };
+    `);
+
+    const result = spawnSync(process.execPath, [
+      '--require', preload, path.join(__dirname, '../tools/measure.js'), '--dir', dir, '--json'
+    ], { encoding: 'utf8' });
+
+    assert.ifError(result.error);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr.trim(), 'Warning: skipping ' + unreadable + ': EACCES: permission denied');
+    assert.deepEqual(JSON.parse(result.stdout), {
+      prose: 50, work: 0, thinking: 0, turns: 1, messages: 1, saved: 50 - RECEIPT_TOKENS,
+      sessions: 1, visible: 50, proseShare: 100, cut: 50, medianProsePerTurn: 50
+    });
+  });
+}
+
 test('CLI warns about transcripts over 200 MiB while measuring smaller files as JSON', t => {
   const file = tmpTranscript([
     assistantMsg({ output_tokens: 50 }, [{ type: 'text', text: 'hello' }])

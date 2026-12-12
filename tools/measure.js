@@ -45,8 +45,15 @@ function isUserTurn(rec) {
 }
 
 function measureFile(file) {
-  if (fs.statSync(file).size > MAX_FILE_BYTES) {
-    console.error('Warning: skipping ' + file + ': exceeds size limit of ' + MAX_FILE_BYTES + ' bytes.');
+  let content;
+  try {
+    if (fs.statSync(file).size > MAX_FILE_BYTES) {
+      console.error('Warning: skipping ' + file + ': exceeds size limit of ' + MAX_FILE_BYTES + ' bytes.');
+      return null;
+    }
+    content = fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    console.error('Warning: skipping ' + file + ': ' + err.message);
     return null;
   }
 
@@ -63,7 +70,7 @@ function measureFile(file) {
     turn = [];
   };
 
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+  for (const line of content.split('\n')) {
     if (!line) continue;
     let rec;
     try { rec = JSON.parse(line); } catch { continue; }
