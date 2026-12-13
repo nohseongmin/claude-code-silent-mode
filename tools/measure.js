@@ -127,7 +127,7 @@ if (require.main === module) {
     if (!m) continue;
     total.sessions++;
     for (const k of ['prose', 'work', 'thinking', 'turns', 'messages', 'saved']) total[k] += m[k];
-    perTurn.push(...m.perTurn);
+    for (const tokens of m.perTurn) perTurn.push(tokens);
   }
 
   const visible = total.prose + total.work;

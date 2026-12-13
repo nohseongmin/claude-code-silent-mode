@@ -172,6 +172,33 @@ test('CLI warns about transcripts over 200 MiB while measuring smaller files as 
   assert.equal(measured.visible, 50);
 });
 
+test('CLI measures 200000 turns in a single transcript under 200 MiB as JSON', t => {
+  const turns = 200000;
+  const outputTokens = 100;
+  const file = tmpTranscript([
+    { type: 'user', message: { content: 'task' } },
+    assistantMsg({ output_tokens: outputTokens }, [{ type: 'text', text: 'done' }])
+  ]);
+  const dir = path.dirname(file);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').repeat(turns));
+  assert.ok(fs.statSync(file).size < 200 * 1024 * 1024);
+
+  const result = spawnSync(process.execPath, [path.join(__dirname, '../tools/measure.js'), '--dir', dir, '--json'], {
+    encoding: 'utf8'
+  });
+
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  const measured = JSON.parse(result.stdout);
+  assert.equal(measured.sessions, 1);
+  assert.equal(measured.turns, turns);
+  assert.equal(measured.messages, turns);
+  assert.equal(measured.prose, turns * outputTokens);
+  assert.equal(measured.medianProsePerTurn, outputTokens);
+});
+
 for (const [tokens, median] of [
   [[], 0],
   [[100], 100],
